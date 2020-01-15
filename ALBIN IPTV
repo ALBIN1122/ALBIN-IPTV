@@ -70,7 +70,8 @@ http://103.199.160.85/Content/mktv6/Live/Channel(MKTV6)/Stream(01)/index.m3u8
 http://103.199.160.85/Content/supertv/Live/Channel(SuperTV)/Stream(01)/index.m3u8
 #EXTINF:-1,IMAYAM TV
 https://5c75277727cd1.streamlock.net/imayamtv/imayamtv/playlist.m3u8
-
+#EXTINF:-1,MADHA TV
+http://103.109.45.5:1935/madhatv/madhatv.stream_HDp/playlist.m3u8
 
 
 
