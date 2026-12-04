@@ -26,6 +26,48 @@ jobs:
         run: gradle -p android assembleRelease --no-daemon
       - name: Rename APK
         run: cp android/app/build/outputs/apk/release/app-release.apk ALBIN-IPTV.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: ALBIN-IPTV.apk
+
+  # Opens the app on an Android emulator. A crash stops the release, so a broken
+  # version is never offered to installed apps as an update.
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: bash android/smoke-test.sh ALBIN-IPTV.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-output
+          path: test-output/
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
