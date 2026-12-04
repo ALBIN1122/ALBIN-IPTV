@@ -1,10 +1,10 @@
-# Downloads the latest public Tamil, Malayalam, kids and wrestling playlists from iptv-org,
+# Downloads the latest public Tamil, Malayalam, kids, wrestling and documentary playlists from iptv-org,
 # removes paid channels and writes one combined playlist.
 import re, urllib.request
 
 # Group name -> iptv-org list. Kids comes from the worldwide kids category.
 LISTS = {"Tamil": "languages/tam", "Malayalam": "languages/mal", "Kids": "categories/kids",
-         "Wrestling": "index"}
+         "Wrestling": "index", "Documentary": "index"}
 MIRRORS = [
     "https://iptv-org.github.io/iptv/{}.m3u",
     "https://raw.githubusercontent.com/iptv-org/iptv/gh-pages/{}.m3u",
@@ -17,7 +17,7 @@ DROP = re.compile(
     r"Berita RTM|TV2 \(Malaysia\)|SVBC|MTA[67]|NDTV|DD Sports|Okey|meWATCH|"
     r"Asianet (HD|Cinema|Middle East|Movies|Plus)|Mazhavil Manorama|Surya|Flowers|"
     r"Amrita TV|Kairali (TV|We|Arabia)|Kappa TV|Safari TV", re.I)
-MIN_CHANNELS = {"Tamil": 20, "Malayalam": 20, "Kids": 10, "Wrestling": 1}
+MIN_CHANNELS = {"Tamil": 20, "Malayalam": 20, "Kids": 10, "Wrestling": 1, "Documentary": 5}
 
 # Wrestling: free official channels, picked by their iptv-org id. (WWE has no free channel.)
 WRESTLING_IDS = re.compile(r'tvg-id="(TNAWrestlingChannel\.pl|FightNetwork\.ca)@')
@@ -30,6 +30,19 @@ KIDS_DROP = re.compile(
     r"Nickelodeon \(|Nickelodeon (Latin|en|Clasico|Classico|Teen LatAm|Toons LatAm)|"
     r"Latin|LatAm|Spanish|Brazil|\bBR\b|\b(ES|FR|IT)\b|Esponja|eponge|Lenda|Leyenda|Tortues|"
     r"Turma|Reino|Oggy e|Canal Infantil|Turkiye|Super!|Detective Conan France|Inazuma", re.I)
+
+
+# Documentary / nature / science: free official channels, picked by iptv-org id.
+# (Discovery, Nat Geo, Animal Planet, History and BBC Earth are paid and not included.)
+DOC_IDS = re.compile(r'tvg-id="(' + "|".join([
+    r"LoveNature\.ca@(SD|HD)", r"NatureTime\.ca@(SD|UK)", r"RealWild\.uk@SD", r"LovePets\.ca@US",
+    r"SamsungWildlife\.us@SD", r"MagellanTVNow\.us@SD", r"DocumentaryPlus\.us@US", r"Docurama\.us@SD",
+    r"HistoryHit\.uk@SD", r"TrueHistory\.us@SD", r"BloombergOriginals\.us@US", r"CNAOriginals\.sg@SD",
+    r"DocuBayTV\.in@SD", r"PlutoTVScience\.us@US", r"PlutoTVHistory\.us@US",
+    r"SmithsonianChannelSelects\.us@SD", r"PopularScience\.us@SD", r"Getfactual\.us@UK",
+    r"Unidentified\.us@SD", r"PBSTravel\.us@SD", r"Journy\.us@SD", r"DroneTV\.us@SD",
+    r"PlutoTVAdventure\.us@US", r"Atlas\.us@SD", r"DangerTV\.us@SD",
+]) + r')"')
 
 
 def download(code):
@@ -55,13 +68,15 @@ for lang, code in LISTS.items():
             keep = not DROP.search(name) and url not in seen
             if lang == "Wrestling":
                 keep = keep and WRESTLING_IDS.search(lines[i])
+            if lang == "Documentary":
+                keep = keep and DOC_IDS.search(lines[i])
             if lang == "Kids":
                 keep = keep and KIDS_COUNTRIES.search(lines[i]) and not KIDS_DROP.search(name)
             if keep:
                 seen.add(url)
                 # Group as "Tamil - News", "Malayalam - Movies", ...
                 block[0] = re.sub(r'group-title="([^"]*)"',
-                                  lambda m: f'group-title="{lang} - {m.group(1).split(";")[0]}"' if lang not in ("Kids", "Wrestling")
+                                  lambda m: f'group-title="{lang} - {m.group(1).split(";")[0]}"' if lang not in ("Kids", "Wrestling", "Documentary")
                                   else f'group-title="{lang}"', block[0])
                 out += block
                 count += 1
