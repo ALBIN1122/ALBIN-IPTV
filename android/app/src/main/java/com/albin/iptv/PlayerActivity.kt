@@ -1,6 +1,8 @@
 package com.albin.iptv
 
 import android.annotation.SuppressLint
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -8,9 +10,11 @@ import android.view.GestureDetector
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -22,6 +26,7 @@ import androidx.media3.common.Player
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil.load
 import kotlin.math.abs
@@ -43,12 +48,25 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var infoName: TextView
     private lateinit var infoGroup: TextView
     private lateinit var infoLogo: ImageView
+    private lateinit var aspect: TextView
     private lateinit var favourites: Favourites
 
     private val queue get() = ChannelRepository.queue
     private var index = 0
     private val handler = Handler(Looper.getMainLooper())
-    private val hideInfo = Runnable { info.visibility = View.GONE }
+    private val hideInfo = Runnable {
+        info.visibility = View.GONE
+        aspect.visibility = View.GONE
+    }
+
+    // Picture size: Fit (black bars), Fill screen (zoom, crops edges) or Stretch.
+    private val aspectModes = intArrayOf(
+        AspectRatioFrameLayout.RESIZE_MODE_FIT,
+        AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
+        AspectRatioFrameLayout.RESIZE_MODE_FILL,
+    )
+    private val aspectNames = intArrayOf(R.string.aspect_fit, R.string.aspect_zoom, R.string.aspect_stretch)
+    private var aspectIndex = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,6 +81,14 @@ class PlayerActivity : AppCompatActivity() {
         infoName = findViewById(R.id.infoName)
         infoGroup = findViewById(R.id.infoGroup)
         infoLogo = findViewById(R.id.infoLogo)
+        aspect = findViewById(R.id.aspect)
+
+        // Phones fill the screen by default; TVs (already 16:9) fit. The choice is remembered.
+        val isTv = packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+        val prefs = getSharedPreferences("player", MODE_PRIVATE)
+        aspectIndex = prefs.getInt("aspect", if (isTv) 0 else 1).coerceIn(0, aspectModes.size - 1)
+        applyAspect()
+        aspect.setOnClickListener { cycleAspect() }
 
         index = (savedInstanceState?.getInt(EXTRA_INDEX) ?: intent.getIntExtra(EXTRA_INDEX, 0))
             .coerceIn(0, queue.size - 1)
@@ -146,6 +172,7 @@ class PlayerActivity : AppCompatActivity() {
             fallback(R.drawable.ic_tv)
         }
         info.visibility = View.VISIBLE
+        aspect.visibility = View.VISIBLE
         handler.removeCallbacks(hideInfo)
         handler.postDelayed(hideInfo, 5000)
     }
@@ -154,8 +181,8 @@ class PlayerActivity : AppCompatActivity() {
         when (keyCode) {
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP -> { changeChannel(-1); return true }
             KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN -> { changeChannel(1); return true }
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_INFO,
-            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> { showInfo(); return true }
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_INFO -> { showInfo(); return true }
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> { cycleAspect(); return true }
             KeyEvent.KEYCODE_MENU -> {
                 favourites.toggle(queue[index])
                 showInfo()
@@ -170,8 +197,13 @@ class PlayerActivity : AppCompatActivity() {
         val detector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
 
-            override fun onSingleTapUp(e: MotionEvent): Boolean {
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
                 showInfo()
+                return true
+            }
+
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                cycleAspect()
                 return true
             }
 
@@ -187,7 +219,26 @@ class PlayerActivity : AppCompatActivity() {
         findViewById<View>(R.id.root).setOnTouchListener { _, event -> detector.onTouchEvent(event) }
     }
 
+    private fun applyAspect() {
+        playerView.resizeMode = aspectModes[aspectIndex]
+        aspect.text = getString(R.string.aspect_button, getString(aspectNames[aspectIndex]))
+    }
+
+    private fun cycleAspect() {
+        aspectIndex = (aspectIndex + 1) % aspectModes.size
+        applyAspect()
+        getSharedPreferences("player", MODE_PRIVATE).edit().putInt("aspect", aspectIndex).apply()
+        Toast.makeText(this, getString(R.string.aspect_toast, getString(aspectNames[aspectIndex])), Toast.LENGTH_SHORT).show()
+        showInfo()
+    }
+
     private fun hideSystemBars() {
+        // Use the whole screen, including the area beside the camera notch.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
             hide(WindowInsetsCompat.Type.systemBars())

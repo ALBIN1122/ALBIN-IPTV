@@ -12,7 +12,7 @@
     <string name="fav_added">Added to Favourites</string>
     <string name="fav_removed">Removed from Favourites</string>
     <string name="channel_error">This channel is not available right now.\nIt may be offline or only work in another country.\n\nPress ▲ / ▼ or swipe up / down to change channel.</string>
-    <string name="player_hint">▲ / ▼ or swipe to change channel</string>
+    <string name="player_hint">▲ / ▼ or swipe: change channel · ◀ / ▶ or double-tap: picture size</string>
     <string name="add">＋</string>
     <string name="add_menu_title">Add your own</string>
     <string name="add_channel">Add a channel (stream link)</string>
@@ -33,4 +33,9 @@
     <string name="load_failed_some">Could not load: %1$s</string>
     <string name="toggle_favourite">Add to / remove from Favourites</string>
     <string name="remove_channel">Remove this channel</string>
+    <string name="aspect_fit">Fit</string>
+    <string name="aspect_zoom">Fill screen</string>
+    <string name="aspect_stretch">Stretch</string>
+    <string name="aspect_button">⛶ %1$s</string>
+    <string name="aspect_toast">Picture: %1$s</string>
 </resources>
