@@ -18,8 +18,8 @@ class CategoryAdapter(
         set(value) {
             val old = field
             field = value
-            notifyItemChanged(old)
-            notifyItemChanged(value)
+            if (old in items.indices) notifyItemChanged(old)
+            if (value in items.indices) notifyItemChanged(value)
         }
 
     class Holder(val text: TextView) : RecyclerView.ViewHolder(text)

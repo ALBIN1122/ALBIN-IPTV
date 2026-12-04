@@ -9,6 +9,7 @@ import android.widget.EditText
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
@@ -19,6 +20,7 @@ import kotlinx.coroutines.launch
 class MainActivity : AppCompatActivity() {
 
     private lateinit var favourites: Favourites
+    private lateinit var customSources: CustomSources
     private lateinit var categoryAdapter: CategoryAdapter
     private lateinit var channelAdapter: ChannelAdapter
     private lateinit var categoryList: RecyclerView
@@ -33,11 +35,13 @@ class MainActivity : AppCompatActivity() {
     private var shown: List<Channel> = emptyList()
     private var selectedCategory = 1
     private var statusMessage = ""
+    private var pendingCategory: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         favourites = Favourites(this)
+        customSources = CustomSources(this)
         selectedCategory = savedInstanceState?.getInt("category", 1) ?: 1
 
         categoryList = findViewById(R.id.categories)
@@ -62,6 +66,7 @@ class MainActivity : AppCompatActivity() {
             override fun afterTextChanged(s: Editable?) = showChannels()
         })
         findViewById<View>(R.id.refresh).setOnClickListener { loadChannels() }
+        findViewById<View>(R.id.add).setOnClickListener { showAddMenu() }
 
         if (ChannelRepository.channels.isEmpty()) loadChannels() else showAll()
     }
@@ -91,9 +96,16 @@ class MainActivity : AppCompatActivity() {
                 empty.visibility = View.VISIBLE
                 return@launch
             }
-            statusMessage = if (result.fromCache) getString(R.string.offline_copy) else ""
+            statusMessage = listOfNotNull(
+                getString(R.string.offline_copy).takeIf { result.fromCache },
+                getString(R.string.load_failed_some, result.failed.joinToString(", ")).takeIf { result.failed.isNotEmpty() },
+            ).joinToString(" · ")
             showAll()
-            categoryList.post { categoryList.getChildAt(selectedCategory.coerceAtMost(categoryList.childCount - 1))?.requestFocus() }
+            // Put the TV remote's focus on the selected category.
+            categoryList.scrollToPosition(selectedCategory)
+            categoryList.post {
+                categoryList.findViewHolderForAdapterPosition(selectedCategory)?.itemView?.requestFocus()
+            }
         }
     }
 
@@ -101,7 +113,9 @@ class MainActivity : AppCompatActivity() {
         progress.visibility = View.GONE
         groups = listOf(getString(R.string.favourites), getString(R.string.all)) +
             ChannelRepository.channels.map { it.group }.distinct()
-        if (selectedCategory >= groups.size) selectedCategory = 1
+        pendingCategory?.let { wanted -> selectedCategory = groups.indexOf(wanted) }
+        pendingCategory = null
+        if (selectedCategory !in groups.indices) selectedCategory = 1
         categoryAdapter.items = groups
         categoryAdapter.selected = selectedCategory
         showChannels()
@@ -140,8 +154,107 @@ class MainActivity : AppCompatActivity() {
 
     private fun toggleFavourite(position: Int) {
         val channel = shown.getOrNull(position) ?: return
+        if (channel.custom) {
+            // Channels the user added can also be removed from here.
+            AlertDialog.Builder(this)
+                .setTitle(channel.name)
+                .setItems(arrayOf(getString(R.string.toggle_favourite), getString(R.string.remove_channel))) { _, which ->
+                    if (which == 0) flipFavourite(channel, position) else {
+                        customSources.remove(setOf(channel.url))
+                        Toast.makeText(this, R.string.removed, Toast.LENGTH_SHORT).show()
+                        loadChannels()
+                    }
+                }
+                .show()
+            return
+        }
+        flipFavourite(channel, position)
+    }
+
+    private fun flipFavourite(channel: Channel, position: Int) {
         val added = favourites.toggle(channel)
         Toast.makeText(this, if (added) R.string.fav_added else R.string.fav_removed, Toast.LENGTH_SHORT).show()
         if (selectedCategory == 0) showChannels() else channelAdapter.notifyItemChanged(position)
+    }
+
+    /** The ＋ button: add a channel, add a playlist, or remove ones added before. */
+    private fun showAddMenu() {
+        val options = arrayOf(
+            getString(R.string.add_channel),
+            getString(R.string.add_playlist),
+            getString(R.string.remove_added),
+        )
+        AlertDialog.Builder(this)
+            .setTitle(R.string.add_menu_title)
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> showAddDialog(isPlaylist = false)
+                    1 -> showAddDialog(isPlaylist = true)
+                    else -> showRemoveDialog()
+                }
+            }
+            .show()
+    }
+
+    private fun showAddDialog(isPlaylist: Boolean) {
+        val view = layoutInflater.inflate(R.layout.dialog_add, null)
+        val name = view.findViewById<EditText>(R.id.addName)
+        val url = view.findViewById<EditText>(R.id.addUrl)
+        view.findViewById<TextView>(R.id.addHelp).setText(
+            if (isPlaylist) R.string.add_playlist_help else R.string.add_channel_help
+        )
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(if (isPlaylist) R.string.add_playlist else R.string.add_channel)
+            .setView(view)
+            .setPositiveButton(R.string.save, null)
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        dialog.setOnShowListener {
+            // Checked here so a bad link keeps the dialog open instead of losing what was typed.
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val link = url.text.toString().trim()
+                if (!link.startsWith("http://", true) && !link.startsWith("https://", true)) {
+                    url.error = getString(R.string.add_bad_url)
+                    url.requestFocus()
+                    return@setOnClickListener
+                }
+                val label = name.text.toString().trim().ifEmpty {
+                    if (isPlaylist) "My playlist" else link.substringAfterLast('/').substringBefore('?').ifEmpty { "My channel" }
+                }
+                customSources.add(CustomSources.Source(label, link, isPlaylist))
+                Toast.makeText(this, R.string.added, Toast.LENGTH_SHORT).show()
+                dialog.dismiss()
+                // Show the new category straight away.
+                pendingCategory = if (isPlaylist) label else ChannelRepository.MY_CHANNELS
+                loadChannels()
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showRemoveDialog() {
+        val items = customSources.all()
+        if (items.isEmpty()) {
+            Toast.makeText(this, R.string.nothing_added, Toast.LENGTH_LONG).show()
+            return
+        }
+        val labels = items.map {
+            if (it.isPlaylist) getString(R.string.playlist_label, it.name) else it.name
+        }.toTypedArray()
+        val checked = BooleanArray(items.size)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.remove_added)
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
+            .setPositiveButton(R.string.remove) { _, _ ->
+                val urls = items.filterIndexed { i, _ -> checked[i] }.map { it.url }.toSet()
+                if (urls.isNotEmpty()) {
+                    customSources.remove(urls)
+                    Toast.makeText(this, R.string.removed, Toast.LENGTH_SHORT).show()
+                    loadChannels()
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 }

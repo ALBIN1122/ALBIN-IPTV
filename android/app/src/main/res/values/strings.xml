@@ -13,4 +13,24 @@
     <string name="fav_removed">Removed from Favourites</string>
     <string name="channel_error">This channel is not available right now.\nIt may be offline or only work in another country.\n\nPress ▲ / ▼ or swipe up / down to change channel.</string>
     <string name="player_hint">▲ / ▼ or swipe to change channel</string>
+    <string name="add">＋</string>
+    <string name="add_menu_title">Add your own</string>
+    <string name="add_channel">Add a channel (stream link)</string>
+    <string name="add_playlist">Add a playlist (M3U link)</string>
+    <string name="remove_added">Remove channels or playlists I added</string>
+    <string name="add_channel_help">Paste the stream link of one channel, for example a link ending in .m3u8. It appears under \"My channels\".</string>
+    <string name="add_playlist_help">Paste the link of an M3U playlist. All its channels appear in a new category with the name you give it.</string>
+    <string name="add_name_hint">Name</string>
+    <string name="add_url_hint">Link (https://…)</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="remove">Remove</string>
+    <string name="add_bad_url">Please enter a full link starting with http:// or https://</string>
+    <string name="added">Added. Loading…</string>
+    <string name="removed">Removed</string>
+    <string name="nothing_added">You have not added any channels or playlists yet.</string>
+    <string name="playlist_label">%1$s (playlist)</string>
+    <string name="load_failed_some">Could not load: %1$s</string>
+    <string name="toggle_favourite">Add to / remove from Favourites</string>
+    <string name="remove_channel">Remove this channel</string>
 </resources>
