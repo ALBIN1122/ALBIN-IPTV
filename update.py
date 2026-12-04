@@ -1,11 +1,12 @@
-# Downloads the latest public Tamil and Malayalam playlists from iptv-org,
+# Downloads the latest public Tamil, Malayalam and kids playlists from iptv-org,
 # removes paid channels and writes one combined playlist.
 import re, urllib.request
 
-LANGS = {"Tamil": "tam", "Malayalam": "mal"}
+# Group name -> iptv-org list. Kids comes from the worldwide kids category.
+LISTS = {"Tamil": "languages/tam", "Malayalam": "languages/mal", "Kids": "categories/kids"}
 MIRRORS = [
-    "https://iptv-org.github.io/iptv/languages/{}.m3u",
-    "https://raw.githubusercontent.com/iptv-org/iptv/gh-pages/languages/{}.m3u",
+    "https://iptv-org.github.io/iptv/{}.m3u",
+    "https://raw.githubusercontent.com/iptv-org/iptv/gh-pages/{}.m3u",
 ]
 DST = "tamil_live_tv.m3u"
 
@@ -15,7 +16,16 @@ DROP = re.compile(
     r"Berita RTM|TV2 \(Malaysia\)|SVBC|MTA[67]|NDTV|DD Sports|Okey|meWATCH|"
     r"Asianet (HD|Cinema|Middle East|Movies|Plus)|Mazhavil Manorama|Surya|Flowers|"
     r"Amrita TV|Kairali (TV|We|Arabia)|Kappa TV|Safari TV", re.I)
-MIN_CHANNELS = {"Tamil": 20, "Malayalam": 20}
+MIN_CHANNELS = {"Tamil": 20, "Malayalam": 20, "Kids": 10}
+
+# Kids: keep only English-speaking and Indian channels, without pay-TV brands.
+KIDS_COUNTRIES = re.compile(r'tvg-id="[^"]*\.(in|us|uk|au|ca|ie|nz|sg|lk)@')
+KIDS_DROP = re.compile(
+    r"Cartoon Network|Cartoonito|Disney|Boomerang|Discovery Kids|Starz|BabyFirst|BabyTV|JimJam|"
+    r"Tooncast|Pop Up|MBC ?3|Hasbro|CBBC|CBeebies|TeenNick|Nicktoons \(|Nick Jr\. \(|"
+    r"Nickelodeon \(|Nickelodeon (Latin|en|Clasico|Classico|Teen LatAm|Toons LatAm)|"
+    r"Latin|LatAm|Spanish|Brazil|\bBR\b|\b(ES|FR|IT)\b|Esponja|eponge|Lenda|Leyenda|Tortues|"
+    r"Turma|Reino|Oggy e|Canal Infantil|Turkiye|Super!|Detective Conan France|Inazuma", re.I)
 
 
 def download(code):
@@ -28,7 +38,7 @@ def download(code):
 
 
 out, seen = ["#EXTM3U"], set()
-for lang, code in LANGS.items():
+for lang, code in LISTS.items():
     lines, i, count = download(code), 0, 0
     while i < len(lines):
         if lines[i].startswith("#EXTINF"):
@@ -38,11 +48,15 @@ for lang, code in LANGS.items():
                     block.append(lines[j])
                 j += 1
             name, url = lines[i].split(",")[-1], block[-1]
-            if not DROP.search(name) and url not in seen:
+            keep = not DROP.search(name) and url not in seen
+            if lang == "Kids":
+                keep = keep and KIDS_COUNTRIES.search(lines[i]) and not KIDS_DROP.search(name)
+            if keep:
                 seen.add(url)
                 # Group as "Tamil - News", "Malayalam - Movies", ...
                 block[0] = re.sub(r'group-title="([^"]*)"',
-                                  lambda m: f'group-title="{lang} - {m.group(1).split(";")[0]}"', block[0])
+                                  lambda m: f'group-title="{lang} - {m.group(1).split(";")[0]}"' if lang != "Kids"
+                                  else 'group-title="Kids"', block[0])
                 out += block
                 count += 1
             i = j
