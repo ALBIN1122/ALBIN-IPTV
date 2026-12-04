@@ -1,4 +1,4 @@
-name: Update Tamil, Malayalam & Kids playlist
+name: Update playlist
 on:
   schedule:
     - cron: "17 */6 * * *"   # every 6 hours

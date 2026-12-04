@@ -1,9 +1,10 @@
-# Downloads the latest public Tamil, Malayalam and kids playlists from iptv-org,
+# Downloads the latest public Tamil, Malayalam, kids and wrestling playlists from iptv-org,
 # removes paid channels and writes one combined playlist.
 import re, urllib.request
 
 # Group name -> iptv-org list. Kids comes from the worldwide kids category.
-LISTS = {"Tamil": "languages/tam", "Malayalam": "languages/mal", "Kids": "categories/kids"}
+LISTS = {"Tamil": "languages/tam", "Malayalam": "languages/mal", "Kids": "categories/kids",
+         "Wrestling": "index"}
 MIRRORS = [
     "https://iptv-org.github.io/iptv/{}.m3u",
     "https://raw.githubusercontent.com/iptv-org/iptv/gh-pages/{}.m3u",
@@ -16,7 +17,10 @@ DROP = re.compile(
     r"Berita RTM|TV2 \(Malaysia\)|SVBC|MTA[67]|NDTV|DD Sports|Okey|meWATCH|"
     r"Asianet (HD|Cinema|Middle East|Movies|Plus)|Mazhavil Manorama|Surya|Flowers|"
     r"Amrita TV|Kairali (TV|We|Arabia)|Kappa TV|Safari TV", re.I)
-MIN_CHANNELS = {"Tamil": 20, "Malayalam": 20, "Kids": 10}
+MIN_CHANNELS = {"Tamil": 20, "Malayalam": 20, "Kids": 10, "Wrestling": 1}
+
+# Wrestling: free official channels, picked by their iptv-org id. (WWE has no free channel.)
+WRESTLING_IDS = re.compile(r'tvg-id="(TNAWrestlingChannel\.pl|FightNetwork\.ca)@')
 
 # Kids: keep only English-speaking and Indian channels, without pay-TV brands.
 KIDS_COUNTRIES = re.compile(r'tvg-id="[^"]*\.(in|us|uk|au|ca|ie|nz|sg|lk)@')
@@ -49,14 +53,16 @@ for lang, code in LISTS.items():
                 j += 1
             name, url = lines[i].split(",")[-1], block[-1]
             keep = not DROP.search(name) and url not in seen
+            if lang == "Wrestling":
+                keep = keep and WRESTLING_IDS.search(lines[i])
             if lang == "Kids":
                 keep = keep and KIDS_COUNTRIES.search(lines[i]) and not KIDS_DROP.search(name)
             if keep:
                 seen.add(url)
                 # Group as "Tamil - News", "Malayalam - Movies", ...
                 block[0] = re.sub(r'group-title="([^"]*)"',
-                                  lambda m: f'group-title="{lang} - {m.group(1).split(";")[0]}"' if lang != "Kids"
-                                  else 'group-title="Kids"', block[0])
+                                  lambda m: f'group-title="{lang} - {m.group(1).split(";")[0]}"' if lang not in ("Kids", "Wrestling")
+                                  else f'group-title="{lang}"', block[0])
                 out += block
                 count += 1
             i = j
