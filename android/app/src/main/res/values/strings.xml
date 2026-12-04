@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">ALBIN IPTV</string>
+    <string name="search_hint">Search channels</string>
+    <string name="refresh">Refresh</string>
+    <string name="favourites">★ Favourites</string>
+    <string name="all">All channels</string>
+    <string name="loading">Loading channels…</string>
+    <string name="load_failed">Could not load channels. Check your internet and press Refresh.</string>
+    <string name="offline_copy">No internet: showing the last saved channel list.</string>
+    <string name="channel_count">%1$d channels</string>
+    <string name="no_channels">No channels here. Long-press a channel to add it to Favourites.</string>
+    <string name="fav_added">Added to Favourites</string>
+    <string name="fav_removed">Removed from Favourites</string>
+    <string name="channel_error">This channel is not available right now.\nIt may be offline or only work in another country.\n\nPress ▲ / ▼ or swipe up / down to change channel.</string>
+    <string name="player_hint">▲ / ▼ or swipe to change channel</string>
+</resources>
