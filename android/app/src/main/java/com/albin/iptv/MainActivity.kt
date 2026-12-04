@@ -21,6 +21,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var favourites: Favourites
     private lateinit var customSources: CustomSources
+    private lateinit var updater: UpdateChecker
     private lateinit var categoryAdapter: CategoryAdapter
     private lateinit var channelAdapter: ChannelAdapter
     private lateinit var categoryList: RecyclerView
@@ -42,6 +43,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         favourites = Favourites(this)
         customSources = CustomSources(this)
+        updater = UpdateChecker(this)
         selectedCategory = savedInstanceState?.getInt("category", 1) ?: 1
 
         categoryList = findViewById(R.id.categories)
@@ -69,10 +71,12 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.add).setOnClickListener { showAddMenu() }
 
         if (ChannelRepository.channels.isEmpty()) loadChannels() else showAll()
+        updater.checkOnStart()
     }
 
     override fun onResume() {
         super.onResume()
+        updater.onResume()
         // Favourites may have changed in the player.
         if (groups.isNotEmpty()) showChannels()
     }
@@ -183,6 +187,7 @@ class MainActivity : AppCompatActivity() {
             getString(R.string.add_channel),
             getString(R.string.add_playlist),
             getString(R.string.remove_added),
+            getString(R.string.check_updates, updater.currentVersionName),
         )
         AlertDialog.Builder(this)
             .setTitle(R.string.add_menu_title)
@@ -190,7 +195,8 @@ class MainActivity : AppCompatActivity() {
                 when (which) {
                     0 -> showAddDialog(isPlaylist = false)
                     1 -> showAddDialog(isPlaylist = true)
-                    else -> showRemoveDialog()
+                    2 -> showRemoveDialog()
+                    else -> updater.check(manual = true)
                 }
             }
             .show()
