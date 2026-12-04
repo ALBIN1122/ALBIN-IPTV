@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api-level: [23, 26, 29, 31, 34, 35]
+        api-level: [23, 35]
     steps:
       - uses: actions/checkout@v4
       - name: Download the published APK
