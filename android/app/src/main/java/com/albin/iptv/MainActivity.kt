@@ -70,6 +70,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.refresh).setOnClickListener { loadChannels() }
         findViewById<View>(R.id.add).setOnClickListener { showAddMenu() }
 
+        if (showLastCrash()) return
         if (ChannelRepository.channels.isEmpty()) loadChannels() else showAll()
         updater.checkOnStart()
     }
@@ -262,5 +263,39 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
+    }
+
+    /**
+     * If the app crashed last time, show what happened, with a way to send the details
+     * and to clear added channels in case one of them caused it. Returns true if shown.
+     */
+    private fun showLastCrash(): Boolean {
+        val file = App.crashFile(this)
+        if (!file.exists()) return false
+        val report = runCatching { file.readText() }.getOrDefault("")
+        file.delete()
+        AlertDialog.Builder(this)
+            .setTitle(R.string.crash_title)
+            .setMessage(getString(R.string.crash_message) + "\n\n" + report.take(1500))
+            .setCancelable(false)
+            .setPositiveButton(R.string.crash_share) { _, _ ->
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, report)
+                runCatching { startActivity(Intent.createChooser(send, getString(R.string.crash_share))) }
+                startNormally()
+            }
+            .setNeutralButton(R.string.crash_reset) { _, _ ->
+                customSources.remove(customSources.all().map { it.url }.toSet())
+                filesDir.listFiles()?.filter { it.name.startsWith("added_") }?.forEach { it.delete() }
+                Toast.makeText(this, R.string.crash_reset_done, Toast.LENGTH_LONG).show()
+                startNormally()
+            }
+            .setNegativeButton(R.string.crash_continue) { _, _ -> startNormally() }
+            .show()
+        return true
+    }
+
+    private fun startNormally() {
+        if (ChannelRepository.channels.isEmpty()) loadChannels() else showAll()
+        updater.checkOnStart()
     }
 }

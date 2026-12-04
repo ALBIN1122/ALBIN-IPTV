@@ -52,4 +52,10 @@
     <string name="update_permission_message">To install updates, Android needs you to allow ALBIN IPTV to install apps.\n\nOn the next screen, turn on \"Allow from this source\", then press Back.</string>
     <string name="update_install_failed">Could not open the installer. Download the update from the GitHub link instead.</string>
     <string name="ok">OK</string>
+    <string name="crash_title">The app closed unexpectedly</string>
+    <string name="crash_message">Sorry, ALBIN IPTV stopped last time. Tap \"Send report\" to share the details below (for example on WhatsApp), so the problem can be fixed. If it keeps happening after you added a channel or playlist, tap \"Remove added\".</string>
+    <string name="crash_share">Send report</string>
+    <string name="crash_reset">Remove added</string>
+    <string name="crash_reset_done">Your added channels and playlists were removed.</string>
+    <string name="crash_continue">Continue</string>
 </resources>

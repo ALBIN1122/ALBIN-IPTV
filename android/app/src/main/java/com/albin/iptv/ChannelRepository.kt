@@ -60,19 +60,55 @@ object ChannelRepository {
             connection.useCaches = false
             connection.instanceFollowRedirects = true
             connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 10) ALBIN-IPTV")
-            val text = connection.inputStream.bufferedReader().use { it.readText() }
-            val parsed = M3uParser.parse(text)
-            if (parsed.isNotEmpty()) {
-                cache.writeText(text)
-                return parsed to false
+            val text = readLimited(connection)
+            // Only accept real playlists (a video link added as a playlist is not one).
+            if (text != null && text.contains("#EXTINF")) {
+                val parsed = M3uParser.parse(text)
+                if (parsed.isNotEmpty()) {
+                    cache.writeText(text)
+                    return parsed to false
+                }
             }
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             // Fall through to the saved copy.
         }
-        if (cache.exists()) {
-            val parsed = M3uParser.parse(cache.readText())
-            if (parsed.isNotEmpty()) return parsed to true
+        try {
+            if (cache.exists() && cache.length() <= MAX_PLAYLIST_BYTES) {
+                val parsed = M3uParser.parse(cache.readText())
+                if (parsed.isNotEmpty()) return parsed to true
+            }
+        } catch (_: Throwable) {
+            cache.delete()
         }
         return null
+    }
+
+    /** Playlists are text; stop reading at 20 MB so a video link can't fill the phone's memory. */
+    private const val MAX_PLAYLIST_BYTES = 20L * 1024 * 1024
+
+    private fun readLimited(connection: HttpURLConnection): String? {
+        // contentLength is -1 when unknown or over 2 GB; both are checked while reading.
+        if (connection.contentLength > MAX_PLAYLIST_BYTES) return null
+        val type = connection.contentType.orEmpty().lowercase()
+        if (type.startsWith("video/") || type.startsWith("audio/") || type.contains("mp2t")) return null
+        connection.inputStream.use { input ->
+            val out = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(64 * 1024)
+            var total = 0L
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                val checkStart = total < 8192
+                total += read
+                if (total > MAX_PLAYLIST_BYTES) return null
+                out.write(buffer, 0, read)
+                // A playlist is text that starts with #EXTM3U or #EXTINF; give up early on anything else.
+                if (checkStart && total >= 8192) {
+                    val start = String(out.toByteArray(), 0, 8192, Charsets.UTF_8).trimStart('\uFEFF', ' ', '\r', '\n')
+                    if (!start.startsWith("#EXTM3U") && !start.contains("#EXTINF")) return null
+                }
+            }
+            return out.toString("UTF-8")
+        }
     }
 }
